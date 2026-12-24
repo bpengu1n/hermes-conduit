@@ -102,6 +102,7 @@ final class ChatRestorePillTests: XCTestCase {
                     return .accepted
                 }
         )
+        operations.createSession = { _, _ in ("new-chat", "new-chat-stored", "default") }
         if let status = host.historyStatus {
             operations.persistedTranscript = { _, _, _ in
                 .failed(DashboardTicketBridgeError.http(status: status, detail: "history"))
@@ -370,7 +371,7 @@ final class ChatRestorePillTests: XCTestCase {
     }
 
     /// Ask Hermes About Screen over a saved copy under the pill stays in
-    /// that chat instead of starting another.
+    /// that chat instead of starting another, when the chat is recent.
     func testAScreenshotStaysOnTheChatWhoseRestoreFailed() async throws {
         let host = Host()
         let app = makeApp(host)
@@ -378,6 +379,38 @@ final class ChatRestorePillTests: XCTestCase {
         try seedCopy(app)
         _ = await app.openSessionOutcome("chat-a")
         XCTAssertNotNil(app.offlineChatPresentation)
+        app.lastLeftForegroundAt = Date().addingTimeInterval(-60)
+
+        let shot = try await askAboutScreen(app)
+
+        XCTAssertEqual(app.activeSessionId, "chat-a")
+        XCTAssertEqual(app.pendingScreenshot(forSession: "chat-a"), shot)
+    }
+
+    /// Past the recent-chat window it starts a new chat, as for any other
+    /// chat: a failed restore is no exception, copy or live rows.
+    func testAScreenshotNeverLandsOnAnOldChatWhoseRestoreFailed() async throws {
+        for overCopy in [true, false] {
+            let host = Host()
+            host.failure = transient
+            let app = overCopy ? makeApp(host) : openChat(host, failingWith: transient)
+            if overCopy {
+                try seedCopy(app)
+                _ = await app.openSessionOutcome("chat-a")
+            } else {
+                await app.refreshActiveSession()
+            }
+            XCTAssertTrue(app.openChatOpenFailureCanBeRetried, "\(overCopy)")
+            app.lastLeftForegroundAt = Date().addingTimeInterval(-3_600)
+
+            _ = try await askAboutScreen(app)
+
+            XCTAssertEqual(app.activeSessionId, "new-chat", "\(overCopy)")
+            XCTAssertNil(app.pendingScreenshot(forSession: "chat-a"), "\(overCopy)")
+        }
+    }
+
+    private func askAboutScreen(_ app: AppState) async throws -> Attachment {
         let url = try AttachmentStaging.destination(for: "Screenshot.png")
         try Data([0x89, 0x50, 0x4E, 0x47]).write(to: url)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
@@ -385,7 +418,6 @@ final class ChatRestorePillTests: XCTestCase {
             id: UUID().uuidString, name: "Screenshot.png", uri: url.absoluteString,
             mimeType: "image/png", kind: .image
         )
-
         let taken = await app.openScreenQuestion(PendingVoiceLaunchPolicy.makeScreenQuestionPendingIntent(
             ScreenQuestionRequest(
                 attachment: shot, question: nil, startWith: .keyboard,
@@ -393,10 +425,8 @@ final class ChatRestorePillTests: XCTestCase {
             ),
             profile: nil
         ))
-
         XCTAssertTrue(taken)
-        XCTAssertEqual(app.activeSessionId, "chat-a")
-        XCTAssertEqual(app.pendingScreenshot(forSession: "chat-a"), shot)
+        return shot
     }
 
     func testANotificationRouteTriesAFailedRestoreAgain() async {
