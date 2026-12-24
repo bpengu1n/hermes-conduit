@@ -426,12 +426,21 @@ extension AppState {
         zooms: Bool,
         then opened: @escaping @MainActor (Bool) -> Void = { _ in }
     ) {
+        openBotChatFromHomeOutcome(bot, zooms: zooms) { opened($0 == .opened) }
+    }
+
+    /// `openBotChatFromHome`, saying how this open ended.
+    private func openBotChatFromHomeOutcome(
+        _ bot: BotProfile,
+        zooms: Bool,
+        then ended: @escaping @MainActor (BotChatOpenOutcome) -> Void
+    ) {
         beginOpeningBotChat(bot.name, label: bot.displayLabel)
         if zooms { botZoom.tap(bot.name) }
         Task { @MainActor in
             let outcome = await openBotChatFromListOutcome(bot)
             if outcome != .opened, outcome != .restoreFailed, zooms { botZoom.openFailed(bot.name) }
-            opened(outcome == .opened)
+            ended(outcome)
         }
     }
 
@@ -447,11 +456,12 @@ extension AppState {
         zooms: Bool,
         then handed: @escaping @MainActor (Bool) -> Void
     ) {
-        openBotChatFromHome(bot, zooms: zooms) { [weak self] opened in
-            guard let self, opened, self.activeBotChatProfile == bot.name else {
+        openBotChatFromHomeOutcome(bot, zooms: zooms) { [weak self] outcome in
+            guard let self, outcome == .opened, self.activeBotChatProfile == bot.name else {
                 // Its chat is up but not restored: the words wait in its
                 // composer, unsent.
-                if let self, self.openChatOpenFailureCanBeRetried, self.activeBotChatProfile == bot.name {
+                if let self, outcome == .restoreFailed, self.openChatOpenFailureCanBeRetried,
+                   self.activeBotChatProfile == bot.name {
                     self.prefillComposer(text)
                     handed(true)
                     return

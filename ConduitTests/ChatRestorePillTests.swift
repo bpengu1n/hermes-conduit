@@ -111,7 +111,10 @@ final class ChatRestorePillTests: XCTestCase {
         if host.botChats {
             operations.openSessionWithProfile = { _, _, _, profile in
                 host.resumes += 1
-                if let failure = host.failure { throw failure }
+                let number = host.resumes
+                let failure = host.failure
+                await host.pause(number)
+                if let failure { throw failure }
                 let bot = profile ?? "default"
                 return SessionResumeResult(
                     sessionId: "\(bot)-runtime-\(host.resumes)",
@@ -287,6 +290,62 @@ final class ChatRestorePillTests: XCTestCase {
         let labels = app.chatOpenHistory.opens.last?.stages.map(\.label) ?? []
         XCTAssertTrue(labels.contains("Newer answer"), "\(labels)")
         XCTAssertFalse(labels.contains("Older answer"), "\(labels)")
+    }
+
+    func testAQuestionWaitsInTheComposerUnderItsOwnOpensRestoreFailure() async {
+        let host = Host()
+        host.botChats = true
+        let app = makeApp(host)
+        app.showLogin = false
+        var handed: [Bool] = []
+        let atlas = BotProfile(
+            name: "atlas", botTitle: nil, displayName: "atlas", profileDescription: "",
+            model: nil, provider: nil, hasAvatar: false, isPinned: false, isHiddenByMeta: false,
+            appearanceColor: nil, canonicalSession: nil, lastActive: nil
+        )
+        // Its rows from before, for the failure to leave up.
+        _ = await app.openBotChat(for: atlas)
+        host.failure = transient
+
+        app.askBotFromHome(atlas, text: "Which branch?", zooms: false) { handed.append($0) }
+        await waitUntil { !handed.isEmpty }
+
+        XCTAssertEqual(handed, [true])
+        XCTAssertEqual(app.composerPrefillText, "Which branch?")
+    }
+
+    /// Bots Home's words wait in the composer only under the restore
+    /// failure of their own open, not one a later open of the bot hit.
+    func testAQuestionWhoseOpenWasReplacedStaysInBotsHomesField() async {
+        let host = Host()
+        host.botChats = true
+        let app = makeApp(host)
+        app.showLogin = false
+        func bot(_ name: String) -> BotProfile {
+            BotProfile(
+                name: name, botTitle: nil, displayName: name, profileDescription: "",
+                model: nil, provider: nil, hasAvatar: false, isPinned: false, isHiddenByMeta: false,
+                appearanceColor: nil, canonicalSession: nil, lastActive: nil
+            )
+        }
+        // Atlas has rows kept from before, for a failure to leave up.
+        _ = await app.openBotChat(for: bot("atlas"))
+        host.failure = transient
+        host.heldResumes = [2]
+        var handed: [Bool] = []
+
+        app.askBotFromHome(bot("atlas"), text: "Which branch?", zooms: false) { handed.append($0) }
+        await waitUntil { host.isHolding(2) }
+        host.failure = nil
+        _ = await app.openBotChat(for: bot("scout"))
+        host.failure = transient
+        let later = await app.openBotChatFromListOutcome(bot("atlas"))
+        XCTAssertEqual(later, .restoreFailed)
+        host.release(2)
+        await waitUntil { !handed.isEmpty }
+
+        XCTAssertEqual(handed, [false])
+        XCTAssertNotEqual(app.composerPrefillText, "Which branch?")
     }
 
     func testRefusalsATryCannotChangeKeepTheirLineAndOfferNoRetry() async {
