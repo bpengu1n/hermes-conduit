@@ -1,5 +1,31 @@
+import SwiftUI
 import XCTest
 @testable import Conduit
+
+@MainActor
+private final class PacingModel: ObservableObject {
+    @Published var conversation: String
+    @Published var freshness: ChatFreshness
+    @Published var paced = ChatFreshnessShown()
+
+    init(conversation: String, freshness: ChatFreshness) {
+        self.conversation = conversation
+        self.freshness = freshness
+    }
+}
+
+private struct PacingHost: View {
+    @ObservedObject var model: PacingModel
+
+    var body: some View {
+        Color.clear.modifier(ChatFreshnessPacing(
+            freshness: model.freshness,
+            confirmedAt: nil,
+            conversation: model.conversation,
+            paced: $model.paced
+        ))
+    }
+}
 
 final class ChatFreshnessTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
@@ -132,6 +158,31 @@ final class ChatFreshnessTests: XCTestCase {
             XCTAssertEqual(ChatFreshness.Outline.arc.opacity(of: .success, progress: progress), 0)
         }
         XCTAssertEqual(ChatFreshness.Outline.failure.opacity(of: .failure, progress: 1), 1)
+    }
+
+    /// Leaving a chat and coming back inside the check's delay must not
+    /// bring its old result back over the new read.
+    @MainActor
+    func testAChatLeftAndCameBackToDoesNotShowItsOldResult() async throws {
+        let model = PacingModel(conversation: "a", freshness: .couldNotCheck)
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: PacingHost(model: model))
+        window.isHidden = false
+        defer { window.isHidden = true }
+        let deadline = ContinuousClock.now + .seconds(5)
+        while model.paced.state(for: "a") != .couldNotCheck, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(model.paced.state(for: "a"), .couldNotCheck)
+
+        model.conversation = "b"
+        model.freshness = .checking
+        try await Task.sleep(for: .milliseconds(150))
+        model.conversation = "a"
+        try await Task.sleep(for: .milliseconds(150))
+
+        XCTAssertEqual(model.paced.state(for: "a"), .hidden)
     }
 
     func testWhatOneChatShowsNeverShowsOnAnother() {

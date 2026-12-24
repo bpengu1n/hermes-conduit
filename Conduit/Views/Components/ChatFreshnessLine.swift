@@ -161,7 +161,12 @@ struct ChatFreshnessPacing: ViewModifier {
                 conversation: conversation,
                 freshness: freshness,
                 proof: freshness == .upToDate ? confirmedAt : nil
-            )) { await settle(to: freshness) }
+            )) {
+                // Another chat's result is dropped at once, not once this
+                // one has something to show: coming back would draw it.
+                if paced.conversation != conversation { paced = ChatFreshnessShown(conversation: conversation) }
+                await settle(to: freshness)
+            }
             .onChange(of: shown) { _, now in announce(now) }
     }
 
