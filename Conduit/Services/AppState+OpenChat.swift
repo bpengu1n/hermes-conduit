@@ -1413,7 +1413,7 @@ extension AppState {
     ) async -> (outcome: SessionOpenOutcome, refused: Bool, sessionWasNotFound: Bool) {
         // Where this open spends its time, for Gateway Diagnostics. A
         // newer open ends the one still running as superseded.
-        beginChatOpenTrace()
+        let trace = beginChatOpenTrace()
         let result = await performSessionOpenUntraced(
             sessionId,
             reusing: viewportTransitionGeneration,
@@ -1423,7 +1423,7 @@ extension AppState {
             widgetLease: widgetLease,
             withoutHermes: withoutHermes
         )
-        finishChatOpenTrace(Self.chatOpenTraceOutcome(result.outcome))
+        finishChatOpenTrace(Self.chatOpenTraceOutcome(result.outcome), of: trace)
         return result
     }
 

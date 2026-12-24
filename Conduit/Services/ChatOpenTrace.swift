@@ -25,6 +25,9 @@ struct ChatOpenTrace: Equatable {
 
     static let maximumStages = 24
 
+    /// Which open this is: only that open ends it.
+    let id = UUID()
+
     private(set) var startedAt: Date
     private(set) var stages: [Stage] = []
     /// Stages dropped after the cap.

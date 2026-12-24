@@ -22,7 +22,26 @@ final class ChatRestorePillTests: XCTestCase {
         var historyStatus: Int?
         var resumes = 0
         var sends: [String] = []
+        /// Resumes, by their number, that wait for `release`.
+        var heldResumes: Set<Int> = []
+        private var held: [Int: CheckedContinuation<Void, Never>] = [:]
+        /// A step a resume notes as its answer comes back.
+        var stepAfterResume: [Int: String] = [:]
         weak var app: AppState?
+
+        @MainActor
+        func pause(_ resume: Int) async {
+            guard heldResumes.contains(resume) else { return }
+            await withCheckedContinuation { held[resume] = $0 }
+        }
+
+        @MainActor
+        func release(_ resume: Int) {
+            heldResumes.remove(resume)
+            held.removeValue(forKey: resume)?.resume()
+        }
+
+        func isHolding(_ resume: Int) -> Bool { held[resume] != nil }
     }
 
     private let kept = ChatMessage(id: "m1", role: .assistant, content: "Which branch?", timestamp: "1")
@@ -64,6 +83,9 @@ final class ChatRestorePillTests: XCTestCase {
                 loadCatalog: { _, _ in [row] },
                 openSession: { _, sessionID, compact in
                     host.resumes += 1
+                    let number = host.resumes
+                    await host.pause(number)
+                    if let step = host.stepAfterResume[number] { host.app?.noteConnectionStep(step) }
                     if !host.rowsDuringResume.isEmpty { host.app?.messages = host.rowsDuringResume }
                     if let line = host.lineDuringResume { host.app?.errorMessage = line }
                     if let failure = host.failure { throw failure }
@@ -222,6 +244,28 @@ final class ChatRestorePillTests: XCTestCase {
         XCTAssertEqual(app.chatRowsOnScreen.map(\.id), ["atlas-reply"])
         XCTAssertTrue(app.openChatOpenFailureCanBeRetried)
         XCTAssertNil(app.botsListNotice)
+    }
+
+    /// A newer open replaces the trace; the older one's late answer must
+    /// not end it.
+    func testAnOlderOpenNeverFinishesTheNewerOpensTrace() async {
+        let host = Host()
+        let app = makeApp(host)
+        host.heldResumes = [1, 2]
+
+        let older = Task { await app.openSessionOutcome("chat-a") }
+        await waitUntil { host.isHolding(1) }
+        let newer = Task { await app.openSessionOutcome("chat-b") }
+        await waitUntil { host.isHolding(2) }
+        host.release(1)
+        _ = await older.value
+
+        XCTAssertEqual(app.chatOpenTrace?.isFinished, false, "the newer open still runs")
+        XCTAssertEqual(app.chatOpenHistory.opens.map(\.outcome), ["superseded"])
+
+        host.release(2)
+        _ = await newer.value
+        XCTAssertEqual(app.chatOpenHistory.opens.map(\.outcome), ["superseded", "opened"])
     }
 
     func testRefusalsATryCannotChangeKeepTheirLineAndOfferNoRetry() async {

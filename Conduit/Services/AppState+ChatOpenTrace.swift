@@ -18,10 +18,12 @@ extension AppState {
     /// Starts the trace for an open. One still running belongs to an open
     /// a newer one replaced: it ends as superseded, so it is listed once
     /// and never grows stages that belong to this open.
-    func beginChatOpenTrace() {
+    func beginChatOpenTrace() -> UUID {
         finishChatOpenTrace("superseded")
-        chatOpenTrace = ChatOpenTrace()
+        let trace = ChatOpenTrace()
+        chatOpenTrace = trace
         ResponsivenessSignposts.signposter.emitEvent("Chat open begins")
+        return trace.id
     }
 
     /// One stage of the open in progress; nothing when none is.
@@ -33,9 +35,11 @@ extension AppState {
         )
     }
 
-    /// Ends the open in progress and keeps it in the history.
-    func finishChatOpenTrace(_ outcome: String) {
-        guard var trace = chatOpenTrace, !trace.isFinished else { return }
+    /// Ends the open in progress and keeps it in the history. With `open`,
+    /// only that open's trace: a newer one's is left running.
+    func finishChatOpenTrace(_ outcome: String, of open: UUID? = nil) {
+        guard var trace = chatOpenTrace, !trace.isFinished,
+              open == nil || trace.id == open else { return }
         trace.finish(outcome)
         chatOpenTrace = trace
         chatOpenHistory.keep(trace)
