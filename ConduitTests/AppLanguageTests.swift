@@ -50,6 +50,14 @@ final class AppLanguageTests: XCTestCase {
         return value == missing ? nil : value
     }
 
+    /// A failed check doesn't say there are new messages to fetch.
+    func testGermanSaysTheCheckFailedNotAFetch() {
+        XCTAssertEqual(
+            catalogValue("Couldn’t check for new messages", in: .localization("de"), table: "Chat"),
+            "Es konnte nicht nach neuen Nachrichten gesucht werden"
+        )
+    }
+
     override func setUp() async throws {
         // The global selection lives in the standard defaults; start every
         // test from the system default and restore afterwards.

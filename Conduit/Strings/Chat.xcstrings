@@ -63047,7 +63047,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Neue Nachrichten konnten nicht abgerufen werden"
+            "value" : "Es konnte nicht nach neuen Nachrichten gesucht werden"
           }
         },
         "es" : {
