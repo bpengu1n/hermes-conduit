@@ -293,7 +293,8 @@ final class ChatRestorePillTests: XCTestCase {
             RpcError(code: 4007, message: "session not found"),
             RpcError(code: 4001, message: "session not found"),
             RpcError(code: 4130, message: "session history too long to resume"),
-            RpcError(code: 4132, message: "Session is a Kanban worker transcript.")
+            RpcError(code: 4132, message: "Session is a Kanban worker transcript."),
+            RpcError(code: 4001, message: "profile_mismatch", reason: "profile_mismatch")
         ] {
             let host = Host()
             let app = openChat(host, failingWith: refusal)
@@ -302,6 +303,9 @@ final class ChatRestorePillTests: XCTestCase {
 
             XCTAssertFalse(app.openChatOpenFailureCanBeRetried, "\(refusal.code)")
             XCTAssertNotNil(app.errorMessage, "\(refusal.code)")
+            if refusal.isProfileMismatch {
+                XCTAssertTrue(app.errorMessage?.contains("hermes gateway migrate") == true, "\(app.errorMessage ?? "")")
+            }
         }
     }
 

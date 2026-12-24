@@ -2813,11 +2813,14 @@ extension AppState {
                 let failure = AppLocalization.string("Failed to restore this conversation: \(UserFacingError.message(for: error))")
                 // Only an answer from Hermes: one that couldn't reach it
                 // is the saved copy's and the offline banner's to say. A
-                // chat that is gone, or too long to resume, keeps its own
-                // line: trying again would hear the same.
+                // chat that is gone, too long to resume, or under a profile
+                // the gateway doesn't serve keeps its own line: trying
+                // again would hear the same.
                 let refusal = error as? RpcError
                 let asksNoRetry = refusal.map {
                     HermesClient.isSessionNotFoundError($0) || HermesClient.isResumeTooLongError($0)
+                        // Its line says how to fix the gateway.
+                        || $0.isProfileMismatch
                 } ?? false
                 // A server error on the history read, with the socket up,
                 // is an answer too, though the offline copy's rule counts
