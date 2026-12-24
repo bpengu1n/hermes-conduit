@@ -268,6 +268,26 @@ final class ChatRestorePillTests: XCTestCase {
         XCTAssertEqual(app.chatOpenHistory.opens.map(\.outcome), ["superseded", "opened"])
     }
 
+    func testAnOlderOpensStepsStayOutOfTheNewerOpensTrace() async {
+        let host = Host()
+        let app = makeApp(host)
+        host.heldResumes = [1, 2]
+        host.stepAfterResume = [1: "Older answer", 2: "Newer answer"]
+
+        let older = Task { await app.openSessionOutcome("chat-a") }
+        await waitUntil { host.isHolding(1) }
+        let newer = Task { await app.openSessionOutcome("chat-b") }
+        await waitUntil { host.isHolding(2) }
+        host.release(1)
+        _ = await older.value
+        host.release(2)
+        _ = await newer.value
+
+        let labels = app.chatOpenHistory.opens.last?.stages.map(\.label) ?? []
+        XCTAssertTrue(labels.contains("Newer answer"), "\(labels)")
+        XCTAssertFalse(labels.contains("Older answer"), "\(labels)")
+    }
+
     func testRefusalsATryCannotChangeKeepTheirLineAndOfferNoRetry() async {
         for refusal in [
             RpcError(code: 4007, message: "session not found"),

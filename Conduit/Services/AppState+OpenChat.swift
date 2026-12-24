@@ -1414,15 +1414,17 @@ extension AppState {
         // Where this open spends its time, for Gateway Diagnostics. A
         // newer open ends the one still running as superseded.
         let trace = beginChatOpenTrace()
-        let result = await performSessionOpenUntraced(
-            sessionId,
-            reusing: viewportTransitionGeneration,
-            presentationMigrationSessionIDs: presentationMigrationSessionIDs,
-            conversationProfile: conversationProfile,
-            preferredTitle: preferredTitle,
-            widgetLease: widgetLease,
-            withoutHermes: withoutHermes
-        )
+        let result = await ChatOpenTrace.$runningOpen.withValue(trace) {
+            await performSessionOpenUntraced(
+                sessionId,
+                reusing: viewportTransitionGeneration,
+                presentationMigrationSessionIDs: presentationMigrationSessionIDs,
+                conversationProfile: conversationProfile,
+                preferredTitle: preferredTitle,
+                widgetLease: widgetLease,
+                withoutHermes: withoutHermes
+            )
+        }
         finishChatOpenTrace(Self.chatOpenTraceOutcome(result.outcome), of: trace)
         return result
     }

@@ -29,6 +29,8 @@ extension AppState {
     /// One stage of the open in progress; nothing when none is.
     func noteChatOpenStage(_ label: String, since startedAt: Date? = nil) {
         guard chatOpenTrace?.isFinished == false else { return }
+        // A replaced open's late step is not this one's.
+        if let open = ChatOpenTrace.runningOpen, open != chatOpenTrace?.id { return }
         chatOpenTrace?.note(label, since: startedAt)
         ResponsivenessSignposts.signposter.emitEvent(
             "Chat open stage", "\(label, privacy: .public)"

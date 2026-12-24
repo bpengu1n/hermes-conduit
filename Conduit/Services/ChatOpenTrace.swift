@@ -25,8 +25,12 @@ struct ChatOpenTrace: Equatable {
 
     static let maximumStages = 24
 
-    /// Which open this is: only that open ends it.
+    /// Which open this is: only that open ends it or adds to it.
     let id = UUID()
+
+    /// The open whose work is running, carried into the tasks it starts.
+    /// Nil outside any open, whose steps go to the open in progress.
+    @TaskLocal static var runningOpen: UUID?
 
     private(set) var startedAt: Date
     private(set) var stages: [Stage] = []
