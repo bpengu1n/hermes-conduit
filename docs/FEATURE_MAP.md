@@ -14544,8 +14544,9 @@ language; no Settings caption or doc describes it
 
 ## Chat-open timings in Gateway Diagnostics
 
-Where each recent chat open spent its time, from the tap to the rows landing:
-the saved copy shown, the resume's reply, the history page, the rows
+Where each recent chat open spent its time, from the start of the session's
+open to the rows landing (a Bot Chat tap's wait for the connection and the
+bot's lookup comes before it and isn't counted): the saved copy shown, the resume's reply, the history page, the rows
 landing, and how the open ended. Listed newest first under Last connection
 in Gateway Diagnostics, so one Copy takes it with the connection timeline.
 The report wraps rather than scrolling sideways, so no line is cut off, and

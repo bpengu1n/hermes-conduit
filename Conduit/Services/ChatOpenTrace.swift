@@ -2,7 +2,9 @@
 //  ChatOpenTrace.swift
 //  Conduit
 //
-//  Where one chat open spent its time: from the tap to the rows landing.
+//  Where one chat open spent its time: from the start of the session's open
+//  to the rows landing. A Bot Chat tap's wait for the connection and the
+//  bot's lookup comes before it and isn't counted.
 //  The connection timeline times a launch, a return or a reconnect; an
 //  ordinary open is the wait people feel most, and a timeline per open
 //  would push those launch timelines out of the history.
@@ -36,7 +38,7 @@ struct ChatOpenTrace: Equatable {
     private(set) var stages: [Stage] = []
     /// Stages dropped after the cap.
     private(set) var droppedStages = 0
-    /// Seconds from the tap to the outcome; nil while the open runs.
+    /// Seconds from the open's start to the outcome; nil while the open runs.
     private(set) var total: TimeInterval?
     private(set) var outcome: String?
 
