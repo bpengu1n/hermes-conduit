@@ -14569,11 +14569,11 @@ or only its connection log.
 - The record: `Conduit/Services/ChatOpenTrace.swift` (ChatOpenTrace, ChatOpenHistory: 24 stages per open, 12 opens kept, a finished open takes no more stages)
 - The hooks: `Conduit/Services/AppState+ChatOpenTrace.swift` (begin, stage, finish, forwardConnectionStepToChatOpenTrace, chatOpenReport), `Conduit/Services/AppState+OpenChat.swift` (the traced wrapper around performSessionOpenUntraced; the saved-copy stage), `Conduit/Services/AppState+Reconciliation.swift` (the rows-landed stage in applyChatResume), `Conduit/Services/AppState+ConnectionTimeline.swift` (noteConnectionStep forwards), `Conduit/Services/AppState.swift` (chatOpenTrace, chatOpenHistory: not @Published)
 - The sheet: `Conduit/Views/ChatSupportSheets.swift` (chatOpenReport joins lastConnectionReport)
-- Tests: `ConduitTests/ChatOpenTraceTests.swift`
+- Tests: `ConduitTests/ChatOpenTraceTests.swift`, `ConduitTests/ChatRestorePillTests.swift` (overlapping opens)
 
 **Rulings**
 - A line never carries hosts, ids, titles, message text or server error text: a stage is a fixed label, a duration and a row count (2026-12-21).
-- A newer open ends the one still running as superseded, so each open is listed once.
+- A newer open ends the one still running as superseded, so each open is listed once. The replaced open's late answer neither ends the newer one's trace nor adds a step to it.
 - Also an os_signpost event per stage and one console line per open, for Instruments and a log stream.
 
 **Open gaps**
@@ -14597,22 +14597,27 @@ result: green, fading as the check does, or red for as long as the failure
 lasts, with the failure's pill above the button. A check too fast to draw the
 arc shows the green outline at once; under Reduce Motion, in Low Power Mode
 and while hot the outlines appear without growing. One paced state drives the
-glyph, pill and ring, so scrolling restarts and announces nothing.
+glyph, pill and ring, so scrolling restarts and announces nothing; changing
+chat drops it at once, so coming back never shows the old result.
 
 A restore that fails for now over rows already on screen keeps the chat and
 shows "Couldn't restore this conversation" with a Retry, with no red line
 under the composer. "For now" means Hermes answered and nothing about the
 answer says the next try would hear it again: not a chat that is gone (4007,
 or the session authority's `not_found`), too long to resume (4130), a
-different or foreign chat, another workspace's, or a Kanban worker's, which
-keep their own lines. An open that couldn't reach Hermes is not this either:
+different or foreign chat, another workspace's, a Kanban worker's, or a
+profile this gateway doesn't serve (`profile_mismatch`), which keep their own
+lines. An open that couldn't reach Hermes is not this either:
 the saved copy and the offline banner speak (see the offline entry). A
 history read answered with a server error while the socket is up counts as
 answered here, though the saved copy's rule counts it as away. A saved
 copy on screen stays up under the pill. Only a tap stays on the chat; a
 notification or Reply route, a widget, CarPlay, voice and a room's chat take
 it as a failed open (`SessionOpenOutcome.restoreFailed`), so a route tries
-again and nothing is marked read.
+again and nothing is marked read. Bots Home's Ask field puts its words in the
+bot's composer only for the restore failure of its own open. Ask Hermes About
+Screen treats the chat as any open one, its saved copy up or not: the
+screenshot joins it only under the recent-chat rule.
 
 Retry over live rows reads the chat again as a refresh does, leaving the
 rows and the older ones Load earlier brought in; over a saved copy it opens
